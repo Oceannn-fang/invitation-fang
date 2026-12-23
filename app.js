@@ -5,9 +5,11 @@
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   document.documentElement.dataset.theme = C.theme || "blush";
 
-  const state = { date: "", period: "", time: "", activities: new Set(), foodPicks: new Set(), customFood: "", drinks: new Set(), note: "" };
-  const openTitle = `${C.recipientName}，奶蛙有件事想问你`;
-  const askTitle = "愿意和我一起出去吗？";
+  const state = { name: "", date: "", time: "", activities: new Set(), placeBy: "", foodPicks: new Set(), customFood: "", drinks: new Set(), note: "" };
+  const openTitle = `${C.recipientName ? C.recipientName + "，" : ""}奶蛙有件事想问你`;
+  const askTitle = () => (C.askName && state.name ? `${state.name}，愿意和我一起出去吗？` : "愿意和我一起出去吗？");
+  const recipientName = () => (C.askName ? state.name : C.recipientName);
+  const endpointReady = () => Boolean(C.endpoint) && !/YOUR_FORM_ID|【待填】/.test(C.endpoint);
 
   // --- 时间：日期来自日历，具体时刻按 TZ（Asia/Shanghai）本地时间解释。
   const offsetMs = (ms) => {
@@ -32,25 +34,21 @@
     }).formatToParts(new Date()).map((x) => [x.type, x.value]));
     return `${p.year}-${p.month}-${p.day}`;
   };
-  const periodCfg = (key) => ((C.dateQuestion && C.dateQuestion.periods) || []).find((p) => p.key === key);
-  const periodLabel = (key) => (periodCfg(key) || {}).label || "";
+  const placeLabel = (key) => (((C.placeQuestion && C.placeQuestion.options) || []).find((p) => p.key === key) || {}).label || "";
   const selectedAt = () => (state.date && state.time ? instant(`${state.date} ${state.time}`) : null);
   const whenText = () => {
     const at = selectedAt();
-    return at ? `${fmt(at)}（${periodLabel(state.period)}）` : "时间待定";
-  };
-  const menu = (k) => {
-    const base = C.menus && C.menus[state.period];
-    return (base && base[k]) || [];
-  };
-  const picks = () => {
-    const base = C.foodPicks && C.foodPicks[state.period];
-    return Array.isArray(base) ? base : [];
+    return at ? fmt(at) : "时间待定";
   };
   const hasFood = () => {
     const kw = C.foodTriggerKeywords || [];
     return [...state.activities].some((a) => kw.some((k) => a.includes(k)));
   };
+  const hasAlcohol = () => {
+    const kw = C.alcoholKeywords || [];
+    return [...state.activities].some((a) => kw.some((k) => a.includes(k)));
+  };
+  const showsChoices = () => hasFood() || hasAlcohol();
 
   const el = (tag, props = {}, ...kids) => {
     const e = Object.assign(document.createElement(tag), props);
@@ -60,13 +58,16 @@
 
   // --- 页面切换
   function setLabels() {
-    const order = ["date", "activity", ...(hasFood() ? ["food"] : []), "note"];
+    const order = ["date", "activity", ...(showsChoices() ? ["food"] : []), "note"];
     document.querySelectorAll("[data-step] .label[data-n]").forEach((l) => {
       const i = order.indexOf(l.closest("[data-step]").dataset.step);
       if (i >= 0) l.textContent = `第 ${i + 1} / ${order.length} 步`;
     });
   }
   function show(id) {
+    // 离开上一页时把还在飘的特效清掉，避免爱心盖住后面的表单
+    const fx = $("#confetti");
+    if (fx) fx.replaceChildren();
     document.querySelectorAll("[data-step]").forEach((s) => (s.hidden = s.dataset.step !== id));
     const h = document.querySelector(`[data-step="${id}"] h1, [data-step="${id}"] h2`);
     if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
@@ -74,7 +75,30 @@
     if (id === "ask") resetNoPosition();
     if (window.Giphy) loadGifs(id);
   }
-  document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => show(b.dataset.go)));
+  document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+    const target = b.dataset.go === "ask" && C.askName && !state.name ? "name" : b.dataset.go;
+    show(target);
+  }));
+
+  // --- 通用版：提问前先让对方留个称呼
+  const nameInput = $("#nameInput");
+  $("#nameNext").addEventListener("click", () => {
+    const name = nameInput.value.trim().replace(/\s+/g, " ");
+    if (!name) {
+      $("#nameErr").textContent = "先告诉奶蛙怎么称呼你吧。";
+      nameInput.focus();
+      return;
+    }
+    state.name = name;
+    nameInput.value = name;
+    $("#nameErr").textContent = "";
+    document.querySelectorAll("[data-ask-title]").forEach((e) => (e.textContent = askTitle()));
+    show("ask");
+  });
+  nameInput.addEventListener("input", () => { $("#nameErr").textContent = ""; });
+  nameInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); $("#nameNext").click(); }
+  });
 
   // --- 愿意页的爱心特效
   const FX = {
@@ -97,7 +121,7 @@
 
   // --- 标题与图片
   document.querySelectorAll("[data-open-title]").forEach((e) => (e.textContent = openTitle));
-  document.querySelectorAll("[data-ask-title]").forEach((e) => (e.textContent = askTitle));
+  document.querySelectorAll("[data-ask-title]").forEach((e) => (e.textContent = askTitle()));
   $("#sadText").textContent = C.sadText;
   const G = window.Giphy;
   const unavailable = (f) => G && f.replaceChildren(G.GiphyFallback());
@@ -109,13 +133,19 @@
     else if (!url) { f.classList.add("gif-placeholder"); f.textContent = "Placeholder for your GIF"; }
     else if (/\.(mp4|webm)(\?|$)/i.test(url)) {
       f.append(el("video", { src: url, autoplay: true, loop: true, muted: true, playsInline: true, onerror: fail }));
-    } else f.append(el("img", { src: url, alt: "", onerror: fail }));
+    } else f.append(el("img", { src: url, alt: "", loading: "lazy", decoding: "async", onerror: fail }));
   });
   const askPic = $("#askPic");
   const askInitialNode = askPic.firstElementChild;
   let askPhase = "smile";
   const preload = ["gifs/naiwa-ask-no-1.webp", "gifs/naiwa-ask-no-2.webp", "gifs/naiwa-ask-no-3.gif"];
-  preload.forEach((src) => { const img = new Image(); img.src = src; });
+  // 第一次真的点「不要」时再加载变脸素材，首屏不提前拉 2.6 MB 的 GIF
+  let noAssetsWarmed = false;
+  function warmNoAssets() {
+    if (noAssetsWarmed) return;
+    noAssetsWarmed = true;
+    preload.forEach((src) => { const img = new Image(); img.src = src; });
+  }
 
   function restoreAskImage() {
     askPhase = "smile";
@@ -142,6 +172,9 @@
   const DODGE_COOLDOWN = 500;   // 躲完 500ms 内不再躲，点中有效
   const DODGE_REST = 2000;      // 连续躲 12 次后停下 2 秒
   const DODGE_REST_AT = 12;
+  const DODGE_MS_START = 340;   // 躲避动画时长：初始 340ms，次数越多略微加快但不低于 240ms
+  const DODGE_MS_STEP = 8;
+  const DODGE_MS_MIN = 240;
   const TOTAL_NO = C.noMessages.length;
   let noCount = 0;
   let noScale = 1;
@@ -265,7 +298,7 @@
     if (now() < cooldownUntil || now() < pausedUntil) return false;
     const target = chooseDodgeTarget(px, py);
     if (!target) return false;
-    const dur = Math.max(120, 180 - noCount * 6);
+    const dur = Math.max(DODGE_MS_MIN, DODGE_MS_START - noCount * DODGE_MS_STEP);
     noBtn.style.transitionDuration = dur + "ms";
     noX = target.x; noY = target.y;
     applyNoTransform();
@@ -318,6 +351,7 @@
     if (leavingAsk) return;
     if (noCount >= TOTAL_NO) { leavingAsk = false; show("forced"); return; }
     noCount++;
+    warmNoAssets();
     dodgeStreak = 0;
     pausedUntil = 0;
     clearHint();
@@ -373,46 +407,29 @@
     return { input, node: el("label", { className: "opt" }, input, el("b", { textContent: text })) };
   }
 
-  // --- 日期问卷：日历选日期 → 选上午/下午/晚上 → 选具体时刻
-  const dateInput = $("#dateInput"), timeSel = $("#timeSel");
-  dateInput.min = todayYmd();
+  // --- 日期与时间：点整个输入框打开系统选择器；日期默认今天，具体时间直接选
+  const dateInput = $("#dateInput"), timeInput = $("#timeInput");
+  const openPicker = (input) => {
+    if (!input.showPicker) return;
+    try { input.showPicker(); } catch (_) {}
+  };
+  const defaultDate = todayYmd();
+  dateInput.min = defaultDate;
+  dateInput.value = defaultDate;
+  state.date = defaultDate;
+  dateInput.addEventListener("click", () => openPicker(dateInput));
+  timeInput.addEventListener("click", () => openPicker(timeInput));
   dateInput.addEventListener("change", () => {
     state.date = dateInput.value;
     $("#dateErr").textContent = "";
   });
-
-  function renderTimes() {
-    const cfg = periodCfg(state.period);
-    const times = cfg ? cfg.times : [];
-    timeSel.replaceChildren(
-      el("option", { value: "", textContent: cfg ? "选具体几点" : "先选时段再选具体时刻" }),
-      ...times.map((t) => el("option", { value: t, textContent: t })),
-    );
-    timeSel.disabled = !cfg;
-    state.time = cfg && times.includes(state.time) ? state.time : "";
-    timeSel.value = state.time;
-  }
-  C.dateQuestion.periods.forEach((p) => {
-    const o = option("radio", "period", p.key, p.label, (input) => {
-      if (!input.checked) return;
-      state.period = p.key;
-      state.activities.clear();
-      state.foodPicks.clear();
-      state.drinks.clear();
-      renderTimes();
-      renderActs();
-      setLabels();
-      $("#dateErr").textContent = "";
-    });
-    $("#periods").append(o.node);
-  });
-  timeSel.addEventListener("change", () => {
-    state.time = timeSel.value;
+  timeInput.addEventListener("input", () => {
+    state.time = timeInput.value;
     $("#dateErr").textContent = "";
   });
 
   function renderActs() {
-    const acts = menu("activities");
+    const acts = C.activities || [];
     [...state.activities].forEach((a) => !acts.includes(a) && state.activities.delete(a));
     $("#acts").replaceChildren(...acts.map((a) => {
       const o = option("checkbox", "act", a, a, (i) => {
@@ -425,34 +442,53 @@
     }));
   }
 
+  // 地点由谁来定：单选，不随所选时段清空
+  const placeQ = C.placeQuestion || { options: [] };
+  $("#placeTitle").textContent = placeQ.title || "见面地点谁来定？";
+  $("#placeOpts").setAttribute("aria-label", placeQ.title || "见面地点谁来定");
+  (placeQ.options || []).forEach((p) => {
+    const o = option("radio", "place", p.key, p.label, (input) => {
+      if (!input.checked) return;
+      state.placeBy = p.key;
+      $("#actErr").textContent = "";
+    });
+    $("#placeOpts").append(o.node);
+  });
+
   function renderFoodPage() {
-    $("#foodSpot").textContent = (C.foodPicks && C.foodPicks.spot) || "【待填：城市/商圈】";
-    const list = picks();
-    [...state.foodPicks].forEach((n) => !list.some((p) => p.name === n) && state.foodPicks.delete(n));
-    $("#foodPicks").replaceChildren(...list.map((p) => {
+    const eating = hasFood(), drinking = hasAlcohol();
+    const foodList = eating ? (C.foodPicks || []) : [];
+    [...state.foodPicks].forEach((n) => !foodList.some((p) => p.name === n) && state.foodPicks.delete(n));
+    $("#foodPicks").replaceChildren(...foodList.map((p) => {
       const o = option("checkbox", "pick", p.name, p.name, (i) => (i.checked ? state.foodPicks.add(p.name) : state.foodPicks.delete(p.name)));
       o.input.checked = state.foodPicks.has(p.name);
       if (p.meta) o.node.append(el("small", { textContent: p.meta }));
-      if (p.dish) o.node.append(el("small", { textContent: `招牌：${p.dish}` }));
       return o.node;
     }));
-    $("#foodPicks").closest(".grp").hidden = !list.length;
-    const ds = menu("drinks");
-    [...state.drinks].forEach((v) => !ds.includes(v) && state.drinks.delete(v));
-    $("#drinks").replaceChildren(...ds.map((v) => {
+    $("#foodGroup").hidden = !foodList.length;
+    const drinkList = drinking ? (C.alcoholChoices || []) : (eating ? (C.drinks || []) : []);
+    [...state.drinks].forEach((v) => !drinkList.includes(v) && state.drinks.delete(v));
+    $("#drinks").replaceChildren(...drinkList.map((v) => {
       const o = option("checkbox", "drink", v, v, (i) => (i.checked ? state.drinks.add(v) : state.drinks.delete(v)));
       o.input.checked = state.drinks.has(v);
       return o.node;
     }));
-    $("#drinks").closest(".grp").hidden = !ds.length;
+    $("#drinkGroup").hidden = !drinkList.length;
+    $("#foodTitle").textContent = eating && drinking ? "想吃什么、喝什么？" : drinking ? "想喝点什么？" : "想吃什么类型的？";
+    $("#foodSub").textContent = eating && drinking
+      ? "可以多选；想吃的类型和酒类都可以挑，具体交给奶蛙安排。"
+      : drinking ? "可以多选；挑个大概方向，具体喝什么奶蛙来安排。" : "可以多选；挑个大概方向，具体吃什么奶蛙来安排。";
+    $("#drinkTitle").textContent = drinking ? "想喝什么酒？（可多选）" : "想喝的（可不选）";
+    $("#customLabel").textContent = eating && drinking ? "还想吃点什么、喝点什么？" : drinking ? "还想喝别的？写给奶蛙" : "还想吃别的？写给奶蛙";
+    $("#customFood").placeholder = eating && drinking ? "比如：想吃火锅，再来点精酿" : drinking ? "比如：想喝那家新开的精酿店" : "比如：想吃那家新开的甜品店";
   }
 
   $("#dateNext").addEventListener("click", () => {
     const err = $("#dateErr");
     if (!state.date) { err.textContent = "先在日历上选个日期吧。"; return; }
     if (state.date < todayYmd()) { err.textContent = "选一个今天或之后的日期吧。"; return; }
-    if (!state.period) { err.textContent = "再选一下上午、下午还是晚上。"; return; }
-    if (!state.time) { err.textContent = "再选一下具体几点吧。"; return; }
+    if (!state.time) { err.textContent = "再选一下具体时间吧。"; return; }
+    if (selectedAt() <= new Date()) { err.textContent = "这个时间已经过去啦，换一个晚一点的时间吧。"; return; }
     err.textContent = "";
     renderActs();
     setLabels();
@@ -461,24 +497,29 @@
   $("#actBack").addEventListener("click", () => show("date"));
   $("#actNext").addEventListener("click", () => {
     if (!state.activities.size) { $("#actErr").textContent = "至少选一个活动再继续吧。"; return; }
+    if (!state.placeBy) { $("#actErr").textContent = "再选一下见面地点由谁来定吧。"; return; }
     $("#actErr").textContent = "";
-    if (hasFood()) { renderFoodPage(); setLabels(); show("food"); }
+    if (showsChoices()) { renderFoodPage(); setLabels(); show("food"); }
     else { setLabels(); show("note"); }
   });
   $("#foodBack").addEventListener("click", () => show("activity"));
   $("#foodNext").addEventListener("click", () => show("note"));
   $("#customFood").addEventListener("input", (e) => (state.customFood = e.target.value.trim()));
-  $("#noteBack").addEventListener("click", () => show(hasFood() ? "food" : "activity"));
+  $("#noteBack").addEventListener("click", () => show(showsChoices() ? "food" : "activity"));
   $("#note").addEventListener("input", (e) => (state.note = e.target.value.trim()));
   setLabels();
 
   // --- 汇总
   const list = (items) => items.join("、") || "没有特别偏好";
-  const foodText = () => list([...state.foodPicks, state.customFood].filter(Boolean));
+  const foodText = () => list([...state.foodPicks, hasFood() ? state.customFood : ""].filter(Boolean));
+  const drinkText = () => list([...state.drinks, !hasFood() && hasAlcohol() ? state.customFood : ""].filter(Boolean));
   const plan = () => [
+    ...(C.askName ? [["称呼", state.name || "未填写"]] : []),
     ["时间", whenText()],
     ["活动", list([...state.activities])],
-    ...(hasFood() ? [["想吃的", foodText()], ["想喝的", list([...state.drinks])]] : []),
+    ["地点", placeLabel(state.placeBy) || "待定"],
+    ...(hasFood() ? [["想吃的", foodText()]] : []),
+    ...(showsChoices() ? [["想喝的", drinkText()]] : []),
     ["留言", state.note || "未填写"],
   ];
   const fill = (dl) => {
@@ -490,13 +531,11 @@
   function copyText() {
     return [
       "奶蛙约会回复",
-      `称呼：${C.recipientName}`,
-      ...plan().map(([k, v]) => `${k}：${v}`),
+      `称呼：${recipientName()}`,
+      ...plan().filter(([k]) => k !== "称呼").map(([k, v]) => `${k}：${v}`),
     ].join("\n");
   }
-  $("#copyResult").addEventListener("click", async () => {
-    const hint = $("#copyHint");
-    const text = copyText();
+  async function writeClipboard(text) {
     let ok = false;
     if (navigator.clipboard && window.isSecureContext) {
       try { await navigator.clipboard.writeText(text); ok = true; } catch (_) { ok = false; }
@@ -510,21 +549,44 @@
       try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
       ta.remove();
     }
-    hint.textContent = ok ? "已复制，可以直接粘贴发给我" : "复制失败，请长按上方文字手动复制";
+    return ok;
+  }
+  $("#copyResult").addEventListener("click", async () => {
+    const ok = await writeClipboard(copyText());
+    $("#copyHint").textContent = ok ? "已复制，可以直接粘贴发给我" : "复制失败，请长按上方文字手动复制";
   });
+
+  function setSuccessMode(localOnly) {
+    $("#successTitle").textContent = localOnly
+      ? "安排好啦！把回复复制下来发给奶蛙吧"
+      : "收到啦！奶蛙已经在数日子了，到时候见";
+    const ics = $("#ics"), copy = $("#copyResult");
+    ics.classList.toggle("primary", !localOnly);
+    ics.classList.toggle("ghost", localOnly);
+    copy.classList.toggle("primary", localOnly);
+    copy.classList.toggle("ghost", !localOnly);
+  }
+  $("#send").textContent = endpointReady() ? "发给我" : "复制回复";
 
   // --- 发送（只有 endpoint 确认成功才进成功页；测试时不要真的提交）
   $("#send").addEventListener("click", async () => {
     const btn = $("#send"), err = $("#sendErr");
     err.textContent = "";
-    if (!C.endpoint || /YOUR_FORM_ID|【待填】/.test(C.endpoint)) {
-      err.textContent = "表单链接还没配置好，暂时没有发送。请先把 config.js 里的 endpoint 换成你的 Formspree 链接。";
+    const at = selectedAt();
+    if (!at) { err.textContent = "时间好像没选完整，回去补一下日期和时间吧。"; return; }
+    if (!endpointReady()) {
+      // 没有表单后端也能完成：生成本地回复并复制，对方粘贴发回即可
+      fill($("#finalList"));
+      showIcs();
+      setSuccessMode(true);
+      show("success");
+      burst();
+      const copied = await writeClipboard(copyText());
+      $("#copyHint").textContent = copied ? "已复制，直接粘贴到聊天里发给奶蛙吧" : "自动复制没成功，点下面「复制结果」再试一次";
       return;
     }
-    const at = selectedAt();
-    if (!at) { err.textContent = "时间好像没选完整，回去补一下日期和时刻吧。"; return; }
     btn.disabled = true; btn.textContent = "发送中…";
-    const wantsFood = hasFood();
+    const wantsFood = hasFood(), wantsChoices = showsChoices();
     try {
       const res = await fetch(C.endpoint, {
         method: "POST",
@@ -532,17 +594,18 @@
         body: JSON.stringify({
           _subject: C.emailSubject,
           invitation_id: C.invitationId,
+          invitation_variant: C.variant,
           response: "yes",
-          recipient_name: C.recipientName,
+          recipient_name: recipientName(),
           date: state.date,
-          period: periodLabel(state.period),
           time: state.time,
           selected_date: `${whenText()} (${at.toISOString()})`,
           timezone: TZ,
           activities: [...state.activities].join(", "),
+          place_choice: placeLabel(state.placeBy),
           food_picks: wantsFood ? [...state.foodPicks].join(", ") : "",
-          custom_food: wantsFood ? state.customFood : "",
-          drink_choices: wantsFood ? [...state.drinks].join(", ") : "",
+          custom_food: wantsChoices ? state.customFood : "",
+          drink_choices: wantsChoices ? [...state.drinks].join(", ") : "",
           note: state.note,
           submitted_at: new Date().toISOString(),
         }),
@@ -550,12 +613,13 @@
       if (!res.ok) throw new Error(res.status);
       fill($("#finalList"));
       showIcs();
+      setSuccessMode(false);
       $("#copyHint").textContent = "";
       show("success");
       burst();
     } catch {
       err.textContent = "网络好像开小差了，你的选择还留在这里，再试一次吧。";
-      btn.disabled = false; btn.textContent = "发给我";
+      btn.disabled = false; btn.textContent = endpointReady() ? "发给我" : "复制回复";
     }
   });
 
@@ -566,10 +630,11 @@
     const z = (d) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
     const end = new Date(+at + C.event.durationMinutes * 60000);
     const esc = (t) => t.replace(/[\\;,]/g, "\\$&").replace(/\n/g, "\\n");
+    const detail = plan().filter(([k]) => !["称呼", "时间", "留言"].includes(k)).map((p) => p.join(": ")).join("\n");
     const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//date-invite//EN", "BEGIN:VEVENT",
       `UID:${C.invitationId}@date-invite`, `DTSTAMP:${z(new Date())}`, `DTSTART:${z(at)}`, `DTEND:${z(end)}`,
-      `SUMMARY:${esc(C.event.title)}`, `LOCATION:${esc(C.event.location)}`,
-      `DESCRIPTION:${esc(plan().slice(1, -1).map((p) => p.join(": ")).join("\n"))}`,
+      `SUMMARY:${esc(C.event.title)}`,
+      `DESCRIPTION:${esc(detail)}`,
       "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
     a.download = "naiwa-date.ics";

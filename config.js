@@ -1,14 +1,17 @@
-// 奶蛙版约会邀请配置：以后改称呼、可约时段、活动、美食推荐、素材，只需要改这里。
-window.CONFIG = {
+// 奶蛙版约会邀请配置：以后改可约时段、活动、想吃的类型、素材，只需要改这里。
+// 两个版本共用一个页面：
+//   通用版（默认）：不写死称呼，打开后会先请对方留个名字；链接直接打开本页。
+//   占位版：称呼保留为【对方名字】，没有填名字的步骤；链接末尾加 ?v=placeholder。
+const SHARED_CONFIG = {
   invitationId: "naiwa-date-20261223",
-  recipientName: "【对方名字】",
   // 通知反馈：用 Formspree 邮箱通知（不用自己搭后台，也不用短信）。
   // 用法：去 https://formspree.io 用邮箱注册 → 新建一个 Form → 复制形如 https://formspree.io/f/xxxx 的链接填到下面；
   // 她在网页点「发给我」后，完整问卷结果会自动发到你在 Formspree 绑定的邮箱（免费版每月 50 条）。
+  // 未配置 endpoint 时页面仍可走完，改为生成本地回复并自动复制，由对方粘贴发回给你。
   endpoint: "https://formspree.io/f/【待填】",
   emailSubject: "奶蛙约会邀请有回复啦",
   timezone: "Asia/Shanghai",
-  event: { title: "奶蛙约会", durationMinutes: 120, location: "【待定地点】" },
+  event: { title: "奶蛙约会", durationMinutes: 120 },
 
   theme: "blush", // 在 style.css 中已改成奶油黄 + 草莓粉 + 奶白
   effect: "hearts", // confetti | hearts | stars | balloons | snow | roses
@@ -19,7 +22,7 @@ window.CONFIG = {
     ask:     { url: "gifs/naiwa-ask-stare.gif" },
     sad:     { url: "gifs/naiwa-sad.png" },
     happy:   { url: "gifs/naiwa-happy-wave.gif" },
-    note:    { url: "gifs/naiwa-note.gif" },
+    note:    { url: "gifs/naiwa-ticket.png" },
     success: { url: "gifs/naiwa-success.png" },
     forced:  { url: "gifs/naiwa-mustgo.gif" },
   },
@@ -35,57 +38,50 @@ window.CONFIG = {
     "是不是奶蛙哪里做得不够好……",
     "呜……奶蛙真的会难过的",
     "哼！奶蛙生气了，哄不好的那种！",
-    "再点「不要」奶蛙真的要闹了！",
+    "我的拳头想喝血了！！",
     "拒绝无效！今天你去也得去！",
   ],
 
-  // 日期问卷：日历自选日期 → 选上午/下午/晚上 → 选具体时刻（30 分钟一档，可按需改 times）。
-  dateQuestion: {
-    periods: [
-      { key: "morning", label: "上午", times: ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"] },
-      { key: "afternoon", label: "下午", times: ["13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30"] },
-      { key: "evening", label: "晚上", times: ["18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30"] },
+  // 见面地点不再写死，改成让对方选由谁来定
+  placeQuestion: {
+    title: "见面地点谁来定？",
+    options: [
+      { key: "naiwa", label: "奶蛙来定" },
+      { key: "you", label: "你来定" },
     ],
   },
 
-  // TODO：以下活动、饮品、美食推荐都是占位内容，收到城市/商圈后替换成真实的小红书推荐。
-  // 活动可多选；只要勾选的活动名里包含 foodTriggerKeywords 的任一关键词，就视为「美食」，下一步出现美食推荐页。
+  // 活动（固定这些选项，可多选）
+  activities: ["吃好吃的", "喝酒", "散步", "逛公园", "咖啡店", "你来定"],
+
+  // 勾选的活动名里包含 foodTriggerKeywords 进入「想吃的类型」；包含 alcoholKeywords 则把酒类细分显示出来
   foodTriggerKeywords: ["吃", "美食", "探店"],
+  alcoholKeywords: ["喝酒"],
 
-  // 时段菜单：按所选时段（morning | afternoon | evening）给出活动和饮品。
-  menus: {
-    morning: {
-      activities: ["吃早茶", "散步", "逛公园", "逛市集", "你来定"],
-      drinks: ["咖啡", "豆浆", "果汁", "不喝啦"],
-    },
-    afternoon: {
-      activities: ["吃好吃的", "看电影", "散步", "逛展", "抓娃娃", "你来定"],
-      drinks: ["奶茶", "柠檬茶", "咖啡", "不喝啦"],
-    },
-    evening: {
-      activities: ["吃好吃的", "看电影", "散步", "抓娃娃", "你来定"],
-      drinks: ["奶茶", "柠檬茶", "汽水", "小酌一杯", "不喝啦"],
-    },
-  },
+  // 美食大类（可多选）：name 是类型，meta 是具体例子，可带 emoji
+  foodPicks: [
+    { name: "🍝 西餐", meta: "牛排、意面、披萨" },
+    { name: "🍣 日料", meta: "寿司、刺身、烧鸟" },
+    { name: "🍢 烧烤", meta: "烤串、炭火烤肉" },
+    { name: "🍲 火锅", meta: "川味、潮汕牛肉" },
+    { name: "🌶️ 川湘菜", meta: "小炒肉、酸菜鱼" },
+    { name: "🥟 本地菜", meta: "家常菜、地方特色" },
+    { name: "🍜 面馆粉面", meta: "拉面、米粉、馄饨" },
+    { name: "🥢 韩餐", meta: "烤肉、炸鸡、泡菜" },
+    { name: "🍛 东南亚菜", meta: "泰餐、越南粉" },
+    { name: "🥗 轻食简餐", meta: "三明治、沙拉" },
+    { name: "🍰 甜品", meta: "蛋糕、舒芙蕾" },
+    { name: "🍖 小吃夜宵", meta: "小龙虾、串串" },
+  ],
 
-  // 小红书美食推荐（占位）：按所选时段展示、可多选；name 是店名、meta 是标签、dish 是招牌。
-  foodPicks: {
-    spot: "【待填：城市/商圈】",
-    morning: [
-      { name: "【待填：早茶店名 1】", meta: "早茶 · 小红书热门", dish: "虾饺、红米肠、蛋挞" },
-      { name: "【待填：早茶店名 2】", meta: "老字号 · 排队短", dish: "凤爪、叉烧包" },
-      { name: "【待填：咖啡店名】", meta: "咖啡配面包", dish: "拿铁、可颂" },
-    ],
-    afternoon: [
-      { name: "【待填：甜品店名 1】", meta: "下午茶 · 小红书热门", dish: "舒芙蕾、巴斯克" },
-      { name: "【待填：小吃店名 2】", meta: "本地小吃 · 人气高", dish: "糖水、炸物拼盘" },
-      { name: "【待填：咖啡店名】", meta: "氛围感 · 出片", dish: "特调咖啡、司康" },
-    ],
-    evening: [
-      { name: "【待填：火锅/烤肉店 1】", meta: "火锅 · 小红书热门", dish: "招牌锅底、毛肚" },
-      { name: "【待填：本地菜馆 2】", meta: "本地口味 · 口碑好", dish: "招牌小炒、汤品" },
-      { name: "【待填：日料/西餐 3】", meta: "约会氛围", dish: "寿司、牛排" },
-      { name: "【待填：烧烤店 4】", meta: "夜宵 · 人气高", dish: "烤串、小龙虾" },
-    ],
-  },
+  // 没选「喝酒」时，随餐可选的常见饮品（可不选）
+  drinks: ["奶茶", "柠檬茶", "咖啡", "豆浆", "果汁", "汽水", "不喝啦"],
+
+  // 选了「喝酒」时，酒类细分
+  alcoholChoices: ["调酒", "精酿", "自然酒", "在家喝"],
 };
+
+const IS_PLACEHOLDER = new URLSearchParams(location.search).get("v") === "placeholder";
+window.CONFIG = Object.assign({}, SHARED_CONFIG, IS_PLACEHOLDER
+  ? { variant: "placeholder", askName: false, recipientName: "【对方名字】" }
+  : { variant: "generic", askName: true, recipientName: "" });

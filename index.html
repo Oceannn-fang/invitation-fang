@@ -21,6 +21,21 @@
     <button class="btn primary" data-go="ask">打开看看</button>
   </section>
 
+  <!-- 通用版：先问称呼（占位版跳过此页） -->
+  <section class="card" data-step="name" hidden>
+    <p class="label">先认识一下</p>
+    <div class="mini-head">
+      <img class="mini-mascot" src="gifs/naiwa-ask-smile.png" alt="" width="112" height="112" loading="lazy" decoding="async">
+      <h2>怎么称呼你呀？</h2>
+    </div>
+    <p class="sub">告诉奶蛙你的名字，奶蛙好记在心里。</p>
+    <label class="field">你的名字
+      <input id="nameInput" type="text" maxlength="20" placeholder="输入你的名字或昵称" autocomplete="nickname">
+    </label>
+    <p class="err" id="nameErr" role="alert"></p>
+    <button class="btn primary" id="nameNext">告诉奶蛙</button>
+  </section>
+
   <!-- 2. 提问 -->
   <section class="card" data-step="ask" hidden>
     <h2 data-ask-title></h2>
@@ -59,21 +74,15 @@
   <section class="card" data-step="date" hidden>
     <p class="label" data-n></p>
     <div class="mini-head">
-      <img class="mini-mascot" src="gifs/naiwa-thinking-2.gif" alt="" width="112" height="112">
+      <img class="mini-mascot" src="gifs/naiwa-thinking-2.gif" alt="" width="112" height="112" loading="lazy" decoding="async">
       <h2>哪天方便？你来定</h2>
     </div>
-    <p class="sub">先在日历选日期，再选上午、下午还是晚上，最后挑具体几点。</p>
+    <p class="sub">先在日历选个日期，再直接选具体时间。</p>
     <label class="field">日期
       <input id="dateInput" type="date">
     </label>
-    <div class="grp">
-      <h3>时段</h3>
-      <div class="opts chips" id="periods" role="radiogroup" aria-label="时段"></div>
-    </div>
-    <label class="field">具体几点
-      <select id="timeSel" disabled>
-        <option value="">先选时段再选具体时刻</option>
-      </select>
+    <label class="field">具体时间
+      <input id="timeInput" type="time">
     </label>
     <p class="err" id="dateErr" role="alert"></p>
     <div class="nav"><button class="btn ghost" data-go="happy">返回</button><button class="btn primary" id="dateNext">下一步</button></div>
@@ -83,26 +92,30 @@
   <section class="card" data-step="activity" hidden>
     <p class="label" data-n></p>
     <div class="mini-head">
-      <img class="mini-mascot" src="gifs/naiwa-activity.png" alt="" width="112" height="112">
+      <img class="mini-mascot" src="gifs/naiwa-ask-smile.png" alt="" width="112" height="112" loading="lazy" decoding="async">
       <h2>想一起做点什么？</h2>
     </div>
-    <p class="sub">可以多选；选了吃东西的活动，下一步奶蛙会给你列小红书美食推荐。</p>
+    <p class="sub">可以多选；吃或喝酒后，下一步可挑偏好。</p>
     <div class="opts chips" id="acts" role="group" aria-label="活动"></div>
+    <div class="grp">
+      <h3 id="placeTitle"></h3>
+      <div class="opts chips" id="placeOpts" role="radiogroup"></div>
+    </div>
     <p class="err" id="actErr" role="alert"></p>
     <div class="nav"><button class="btn ghost" id="actBack">返回</button><button class="btn primary" id="actNext">下一步</button></div>
   </section>
 
-  <!-- 美食推荐（仅活动含美食时出现） -->
+  <!-- 第 3 步：想吃什么 / 想喝什么（选了吃或喝酒才出现） -->
   <section class="card" data-step="food" hidden>
     <p class="label" data-n></p>
     <div class="mini-head">
-      <img class="mini-mascot round" src="gifs/naiwa-food.jpg" alt="" width="96" height="96">
-      <h2>想吃什么？看看这些推荐</h2>
+      <img class="mini-mascot round" src="gifs/naiwa-thinking.gif" alt="" width="96" height="96" loading="lazy" decoding="async">
+      <h2 id="foodTitle">想吃什么类型的？</h2>
     </div>
-    <p class="sub">小红书热门 · 地点：<span id="foodSpot"></span>，可多选，也可以自己写。</p>
-    <div class="grp"><h3>美食推荐</h3><div class="opts" id="foodPicks"></div></div>
-    <div class="grp"><h3>想喝的（可不选）</h3><div class="opts chips" id="drinks"></div></div>
-    <label class="field">还想吃别的？写给奶蛙
+    <p class="sub" id="foodSub">可以多选；挑个大概方向，具体吃什么奶蛙来安排。</p>
+    <div class="grp" id="foodGroup"><h3>想吃的类型</h3><div class="opts chips" id="foodPicks"></div></div>
+    <div class="grp" id="drinkGroup"><h3 id="drinkTitle">想喝的（可不选）</h3><div class="opts chips" id="drinks"></div></div>
+    <label class="field"><span id="customLabel">还想吃别的？写给奶蛙</span>
       <input id="customFood" type="text" maxlength="200" placeholder="比如：想吃那家新开的甜品店">
     </label>
     <div class="nav"><button class="btn ghost" id="foodBack">返回</button><button class="btn primary" id="foodNext">下一步</button></div>
@@ -122,7 +135,7 @@
   <!-- 确认 + 成功 -->
   <section class="card" data-step="review" hidden>
     <div class="mini-head">
-      <img class="mini-mascot" src="gifs/naiwa-confirm.png" alt="" width="112" height="112">
+      <img class="mini-mascot" src="gifs/naiwa-confirm.png" alt="" width="112" height="112" loading="lazy" decoding="async">
       <h2>就这么定啦？检查一下，没问题就发给我</h2>
     </div>
     <dl class="sum" id="reviewList"></dl>
@@ -131,9 +144,9 @@
   </section>
 
   <section class="card success-card" data-step="success" hidden>
-    <img class="ticket-corner" src="gifs/naiwa-ticket.png" alt="" width="92" height="97">
+    <img class="ticket-corner" src="gifs/naiwa-ticket.png" alt="" width="92" height="97" loading="lazy" decoding="async">
     <figure class="pic" data-img="success"></figure>
-    <h2>收到啦！奶蛙已经在数日子了，到时候见</h2>
+    <h2 id="successTitle">收到啦！奶蛙已经在数日子了，到时候见</h2>
     <dl class="sum" id="finalList"></dl>
     <div class="success-actions">
       <a class="btn primary" id="ics" hidden>添加到日历（.ics）</a>
@@ -142,9 +155,6 @@
     <p class="hint" id="copyHint" aria-live="polite"></p>
   </section>
 
-  <footer class="footer-note">
-    奶蛙为粉丝二创，非官方 · 选日期小图来自 Maple498/nai-wa-codex-pet（CC BY 4.0）
-  </footer>
 </main>
 <div id="confetti" aria-hidden="true"></div>
 <script src="giphy-env.js"></script>
