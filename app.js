@@ -114,7 +114,7 @@
   const askPic = $("#askPic");
   const askInitialNode = askPic.firstElementChild;
   let askPhase = "smile";
-  const preload = ["gifs/naiwa-ask-no-1.png", "gifs/naiwa-ask-no-2.png", "gifs/naiwa-sad.png"];
+  const preload = ["gifs/naiwa-ask-no-1.webp", "gifs/naiwa-ask-no-2.webp", "gifs/naiwa-ask-no-3.gif"];
   preload.forEach((src) => { const img = new Image(); img.src = src; });
 
   function restoreAskImage() {
@@ -125,8 +125,8 @@
   function setAskImage(count) {
     if (!askPic || !askInitialNode) return;
     if (count <= 0) { restoreAskImage(); return; }
-    const phase = count <= 3 ? "doubt" : count <= 7 ? "angry" : "sad";
-    const src = phase === "doubt" ? preload[0] : phase === "angry" ? preload[1] : preload[2];
+    const phase = count <= 3 ? "ask1" : count <= 7 ? "ask2" : "ask3";
+    const src = phase === "ask1" ? preload[0] : phase === "ask2" ? preload[1] : preload[2];
     if (askPhase === phase) return;
     askPhase = phase;
     const img = el("img", { src, alt: "" });
@@ -316,7 +316,7 @@
   noBtn.addEventListener("click", () => {
     if (ignoreNextClick) { ignoreNextClick = false; clearTimeout(ignoreTimer); return; }
     if (leavingAsk) return;
-    if (noCount >= TOTAL_NO) { leavingAsk = false; show("happy"); burst(); return; }
+    if (noCount >= TOTAL_NO) { leavingAsk = false; show("forced"); return; }
     noCount++;
     dodgeStreak = 0;
     pausedUntil = 0;
@@ -332,7 +332,7 @@
     if (noCount >= TOTAL_NO) {
       leavingAsk = true;
       clearTimeout(sadTimer);
-      sadTimer = setTimeout(() => { leavingAsk = false; show("happy"); burst(); }, 900);
+      sadTimer = setTimeout(() => { leavingAsk = false; show("forced"); }, 900);
     }
   });
 
@@ -351,6 +351,7 @@
   }
 
   $("#tryAgain").addEventListener("click", () => { resetNo(); show("ask"); });
+  $("#forcedNext").addEventListener("click", () => { show("happy"); burst(); });
   yesBtn.addEventListener("click", () => {
     clearTimeout(sadTimer);
     leavingAsk = false;

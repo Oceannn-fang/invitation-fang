@@ -13,28 +13,30 @@ window.CONFIG = {
   theme: "blush", // 在 style.css 中已改成奶油黄 + 草莓粉 + 奶白
   effect: "hearts", // confetti | hearts | stars | balloons | snow | roses
 
-  // 六个主图位（素材均来自本地 gifs/，不热链；统一用 PNG/GIF，避免 webm 视频在微信内置浏览器无法播放）
+  // 七个主图位（素材均来自本地 gifs/，不热链；统一用 PNG/GIF/WebP，避免 webm 视频在微信内置浏览器无法播放）
   images: {
     open:    { url: "gifs/naiwa-open-phone.webp" },
-    ask:     { url: "gifs/naiwa-ask-smile.png" },
+    ask:     { url: "gifs/naiwa-ask-stare.gif" },
     sad:     { url: "gifs/naiwa-sad.png" },
     happy:   { url: "gifs/naiwa-happy-wave.gif" },
     note:    { url: "gifs/naiwa-note.gif" },
     success: { url: "gifs/naiwa-success.png" },
+    forced:  { url: "gifs/naiwa-mustgo.gif" },
   },
 
   sadText: "真的不和奶蛙一起出去吗……",
+  // 1–3 撒娇挽留，4–7 委屈，8–9 生气，第 10 条后进入「拒绝无效」页
   noMessages: [
-    "再想想嘛",
-    "真的吗？",
-    "奶蛙会难过的",
-    "就一次嘛",
-    "饭我请，奶茶也我请",
-    "你看「愿意」都变大了",
-    "它还在变大哦",
-    "点错了吧，肯定是点错了",
-    "奶蛙开始托腮思考了……",
-    "想通了，你其实想点「愿意」对不对",
+    "再想想嘛～",
+    "真的不要吗？",
+    "就陪奶蛙出去一次嘛",
+    "你忍心这样拒绝奶蛙吗……",
+    "奶蛙有点委屈，眼眶都红了",
+    "是不是奶蛙哪里做得不够好……",
+    "呜……奶蛙真的会难过的",
+    "哼！奶蛙生气了，哄不好的那种！",
+    "再点「不要」奶蛙真的要闹了！",
+    "拒绝无效！今天你去也得去！",
   ],
 
   // 日期问卷：日历自选日期 → 选上午/下午/晚上 → 选具体时刻（30 分钟一档，可按需改 times）。
