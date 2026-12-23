@@ -179,12 +179,12 @@
   // --- 愿意 / 不要：躲避、缩小、文案轮换
   const yesBtn = $("#yes"), noBtn = $("#no"), arena = $("#yesno");
   const DODGE_SENSE = 24;       // 指针进入按钮外扩 24px 感应区就躲
-  const DODGE_COOLDOWN = 500;   // 躲完 500ms 内不再躲，点中有效
+  const DODGE_COOLDOWN = 700;   // 躲完 700ms 内不再躲，点中有效
   const DODGE_REST = 2000;      // 连续躲 12 次后停下 2 秒
   const DODGE_REST_AT = 12;
-  const DODGE_MS_START = 340;   // 躲避动画时长：初始 340ms，次数越多略微加快但不低于 240ms
-  const DODGE_MS_STEP = 8;
-  const DODGE_MS_MIN = 240;
+  const DODGE_MS_START = 600;   // 躲避动画时长：初始 600ms，次数越多略微加快但不低于 420ms
+  const DODGE_MS_STEP = 12;
+  const DODGE_MS_MIN = 420;
   const TOTAL_NO = C.noMessages.length;
   let noCount = 0;
   let noScale = 1;
@@ -290,7 +290,7 @@
     if (!outside && !intersects(box, yesBox)) return;
     const target = chooseDodgeTarget(null, null);
     if (!target) return;
-    noBtn.style.transitionDuration = "150ms";
+    noBtn.style.transitionDuration = "240ms";
     noX = target.x; noY = target.y;
     applyNoTransform();
   }
@@ -367,7 +367,7 @@
     clearHint();
     noScale = Math.max(0.45, noScale * 0.85);
     yesScale = Math.min(1.6, yesScale * 1.08);
-    noBtn.style.transitionDuration = "180ms";
+    noBtn.style.transitionDuration = "260ms";
     applyNoTransform();
     applyYesTransform();
     $("#noMsg").textContent = C.noMessages[noCount - 1];
