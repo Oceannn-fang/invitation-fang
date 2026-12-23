@@ -316,7 +316,7 @@
   noBtn.addEventListener("click", () => {
     if (ignoreNextClick) { ignoreNextClick = false; clearTimeout(ignoreTimer); return; }
     if (leavingAsk) return;
-    if (noCount >= TOTAL_NO) { show("sad"); return; }
+    if (noCount >= TOTAL_NO) { leavingAsk = false; show("happy"); burst(); return; }
     noCount++;
     dodgeStreak = 0;
     pausedUntil = 0;
@@ -332,7 +332,7 @@
     if (noCount >= TOTAL_NO) {
       leavingAsk = true;
       clearTimeout(sadTimer);
-      sadTimer = setTimeout(() => { leavingAsk = false; show("sad"); }, 900);
+      sadTimer = setTimeout(() => { leavingAsk = false; show("happy"); burst(); }, 900);
     }
   });
 
