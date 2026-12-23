@@ -4,10 +4,14 @@
 //   占位版：称呼保留为【对方名字】，没有填名字的步骤；链接末尾加 ?v=placeholder。
 const SHARED_CONFIG = {
   invitationId: "naiwa-date-20261223",
-  // 通知反馈：用 Formspree 邮箱通知（不用自己搭后台，也不用短信）。
-  // 用法：去 https://formspree.io 用邮箱注册 → 新建一个 Form → 复制形如 https://formspree.io/f/xxxx 的链接填到下面；
-  // 她在网页点「发给我」后，完整问卷结果会自动发到你在 Formspree 绑定的邮箱（免费版每月 50 条）。
-  // 未配置 endpoint 时页面仍可走完，改为生成本地回复并自动复制，由对方粘贴发回给你。
+  // 通知反馈：下面三种任选其一填好即可，都留空时页面走「复制回复」本地兜底，对方复制后贴回给你。
+  // 1) Web3Forms 邮件通知：打开 https://web3forms.com 输入邮箱，把邮件里收到的 Access Key 填到 web3formsKey（免费 250 条/月）。
+  // 2) Server酱 微信通知：打开 https://sct.ftqq.com 微信扫码，把拿到的 SendKey 填到 serverChanKey（免费每天 5 条）。
+  // 3) Formspree：endpoint 填 https://formspree.io/f/xxxx（免费 50 条/月）。
+  // notifyProvider 留空时按 web3formsKey > serverChanKey > endpoint 自动选；也可写死 "web3forms" | "serverchan" | "formspree"。
+  notifyProvider: "",
+  web3formsKey: "",
+  serverChanKey: "",
   endpoint: "https://formspree.io/f/【待填】",
   emailSubject: "奶蛙约会邀请有回复啦",
   timezone: "Asia/Shanghai",

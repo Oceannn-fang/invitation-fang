@@ -9,7 +9,17 @@
   const openTitle = `${C.recipientName ? C.recipientName + "，" : ""}奶蛙有件事想问你`;
   const askTitle = () => (C.askName && state.name ? `${state.name}，愿意和我一起出去吗？` : "愿意和我一起出去吗？");
   const recipientName = () => (C.askName ? state.name : C.recipientName);
-  const endpointReady = () => Boolean(C.endpoint) && !/YOUR_FORM_ID|【待填】/.test(C.endpoint);
+  // --- 通知渠道：web3forms（邮件）| serverchan（微信推送）| formspree，都未配置时返回空走本地兜底
+  const providers = {
+    web3forms: () => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test((C.web3formsKey || "").trim()) ? "web3forms" : ""),
+    serverchan: () => (/^SCT[A-Za-z0-9]+$/.test((C.serverChanKey || "").trim()) ? "serverchan" : ""),
+    formspree: () => (/^https:\/\/formspree\.io\/f\/[A-Za-z0-9]+$/.test((C.endpoint || "").trim()) ? "formspree" : ""),
+  };
+  const notifyProvider = () => {
+    if (C.notifyProvider === "none") return "";
+    if (C.notifyProvider && providers[C.notifyProvider]) return providers[C.notifyProvider]();
+    return providers.web3forms() || providers.serverchan() || providers.formspree();
+  };
 
   // --- 时间：日期来自日历，具体时刻按 TZ（Asia/Shanghai）本地时间解释。
   const offsetMs = (ms) => {
@@ -566,15 +576,73 @@
     copy.classList.toggle("primary", localOnly);
     copy.classList.toggle("ghost", !localOnly);
   }
-  $("#send").textContent = endpointReady() ? "发给我" : "复制回复";
+  $("#send").textContent = notifyProvider() ? "发给我" : "复制回复";
 
-  // --- 发送（只有 endpoint 确认成功才进成功页；测试时不要真的提交）
+  function replyData(at) {
+    const wantsFood = hasFood(), wantsChoices = showsChoices();
+    return {
+      invitation_id: C.invitationId,
+      invitation_variant: C.variant,
+      response: "yes",
+      recipient_name: recipientName(),
+      date: state.date,
+      time: state.time,
+      selected_date: `${whenText()} (${at.toISOString()})`,
+      timezone: TZ,
+      activities: [...state.activities].join(", "),
+      place_choice: placeLabel(state.placeBy),
+      food_picks: wantsFood ? [...state.foodPicks].join(", ") : "",
+      custom_food: wantsChoices ? state.customFood : "",
+      drink_choices: wantsChoices ? [...state.drinks].join(", ") : "",
+      note: state.note,
+      submitted_at: new Date().toISOString(),
+    };
+  }
+
+  async function sendReply(who, at) {
+    const data = replyData(at);
+    if (who === "web3forms") {
+      const res = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(Object.assign({
+          access_key: C.web3formsKey.trim(),
+          subject: C.emailSubject,
+          from_name: "奶蛙的邀请",
+          message: copyText(),
+          botcheck: false,
+        }, data)),
+      });
+      const out = await res.json().catch(() => null);
+      if (!res.ok || !out || out.success !== true) throw new Error(out && out.message || `web3forms ${res.status}`);
+      return;
+    }
+    if (who === "serverchan") {
+      const res = await fetch(`https://sctapi.ftqq.com/${encodeURIComponent(C.serverChanKey.trim())}.send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: new URLSearchParams({ title: C.emailSubject, desp: copyText().replace(/\n/g, "\n\n") }),
+      });
+      const out = await res.json().catch(() => null);
+      if (!res.ok || !out || out.code !== 0) throw new Error(out && out.message || `serverchan ${res.status}`);
+      return;
+    }
+    const res = await fetch(C.endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(Object.assign({ _subject: C.emailSubject }, data)),
+    });
+    if (!res.ok) throw new Error(`formspree ${res.status}`);
+  }
+
+  // --- 发送（只有后端确认成功才进成功页；未配置通知渠道时走本地复制兜底）
   $("#send").addEventListener("click", async () => {
     const btn = $("#send"), err = $("#sendErr");
     err.textContent = "";
     const at = selectedAt();
     if (!at) { err.textContent = "时间好像没选完整，回去补一下日期和时间吧。"; return; }
-    if (!endpointReady()) {
+    const who = notifyProvider();
+    if (!who) {
       // 没有表单后端也能完成：生成本地回复并复制，对方粘贴发回即可
       fill($("#finalList"));
       showIcs();
@@ -586,31 +654,8 @@
       return;
     }
     btn.disabled = true; btn.textContent = "发送中…";
-    const wantsFood = hasFood(), wantsChoices = showsChoices();
     try {
-      const res = await fetch(C.endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          _subject: C.emailSubject,
-          invitation_id: C.invitationId,
-          invitation_variant: C.variant,
-          response: "yes",
-          recipient_name: recipientName(),
-          date: state.date,
-          time: state.time,
-          selected_date: `${whenText()} (${at.toISOString()})`,
-          timezone: TZ,
-          activities: [...state.activities].join(", "),
-          place_choice: placeLabel(state.placeBy),
-          food_picks: wantsFood ? [...state.foodPicks].join(", ") : "",
-          custom_food: wantsChoices ? state.customFood : "",
-          drink_choices: wantsChoices ? [...state.drinks].join(", ") : "",
-          note: state.note,
-          submitted_at: new Date().toISOString(),
-        }),
-      });
-      if (!res.ok) throw new Error(res.status);
+      await sendReply(who, at);
       fill($("#finalList"));
       showIcs();
       setSuccessMode(false);
@@ -619,7 +664,7 @@
       burst();
     } catch {
       err.textContent = "网络好像开小差了，你的选择还留在这里，再试一次吧。";
-      btn.disabled = false; btn.textContent = endpointReady() ? "发给我" : "复制回复";
+      btn.disabled = false; btn.textContent = "发给我";
     }
   });
 
