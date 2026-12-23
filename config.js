@@ -15,10 +15,10 @@ window.CONFIG = {
 
   // 六个主图位（素材均来自本地 gifs/，不热链；统一用 PNG/GIF，避免 webm 视频在微信内置浏览器无法播放）
   images: {
-    open:    { url: "gifs/naiwa-ticket.png" },
+    open:    { url: "gifs/naiwa-open-phone.webp" },
     ask:     { url: "gifs/naiwa-ask-smile.png" },
     sad:     { url: "gifs/naiwa-sad.png" },
-    happy:   { url: "gifs/naiwa-ticket.png" },
+    happy:   { url: "gifs/naiwa-happy-wave.gif" },
     note:    { url: "gifs/naiwa-note.gif" },
     success: { url: "gifs/naiwa-success.png" },
   },
