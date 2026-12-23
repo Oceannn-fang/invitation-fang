@@ -13,12 +13,12 @@ window.CONFIG = {
   theme: "blush", // 在 style.css 中已改成奶油黄 + 草莓粉 + 奶白
   effect: "hearts", // confetti | hearts | stars | balloons | snow | roses
 
-  // 六个主图位（素材均来自本地 gifs/，不热链）
+  // 六个主图位（素材均来自本地 gifs/，不热链；统一用 PNG/GIF，避免 webm 视频在微信内置浏览器无法播放）
   images: {
-    open:    { url: "gifs/naiwa-thinking.webm" },
+    open:    { url: "gifs/naiwa-ticket.png" },
     ask:     { url: "gifs/naiwa-ask-smile.png" },
     sad:     { url: "gifs/naiwa-sad.png" },
-    happy:   { url: "gifs/naiwa-happy.gif" },
+    happy:   { url: "gifs/naiwa-ticket.png" },
     note:    { url: "gifs/naiwa-note.gif" },
     success: { url: "gifs/naiwa-success.png" },
   },
